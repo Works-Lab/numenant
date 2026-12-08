@@ -2,77 +2,53 @@
 
 # Numenant
 
-**The intelligence inside the work.**
+Local-first control and automation foundation for physical hardware domains.
 
-Numenant understands the system it lives in and acts on it. One foundation, built to run any domain.
+Numenant separates read-only observation and planning from physical actuation. Every domain built on it shares the same core invariants: read-before-write state verification, explicit human approval before moving hardware, stale/offline telemetry rejection (never silently coerced to zero), local SQLite persistence, and auditable action logs.
+
+---
+
+## Domains
 
 <img src="assets/forge.svg" alt="Forge, powered by Numenant" width="100%">
 
-## Forge
+### Forge (Fabrication & Additive Manufacturing)
 
-Fabrication. Printing, finishing, and production.\
-*In development*
+Local-first printer fleet control, filament calibration, and shop-floor execution built on a Rust service (`GRAIN`) backed by SQLite WAL and 700+ automated tests.
 
-Forge is in development. This screen shows the design.
+<img src="assets/forge-printers-live.png" alt="Live Forge/GRAIN printer fleet dashboard showing Bambu P1S and A1 Mini telemetry, library, queue, and Print Eye" width="100%">
 
-<img src="assets/forge-weigh-spool.png" alt="Forge design: weighing a spool" width="100%">
+- **Direct LAN printer control:** Communicates with local Bambu printers over MQTT/TLS and FTPS with live nozzle/bed telemetry, AMS slot tracking, and explicit offline/unknown state handling.
+- **Safety-gated job dispatch:** Parses nozzle, filament, and build-plate requirements directly from sliced `.3mf` files and blocks job start until plate-clear and physical readiness are confirmed. Distinct job lifecycle states (`planned`, `sliced`, `reviewed`, `sent`, `printing`, `unconfirmed`, `accepted`) prevent duplicate blind dispatches.
+- **Structured calibration pipeline:** Plans, slices, and tracks temperature, flow dynamics / pressure advance (`K`), flow rate, and max volumetric speed tests, presenting profile diffs for explicit review before writing to presets or printers.
+- **Hardware spool tracking:** Integrates an ESP32 + HX711 load-cell Wi-Fi scale (with interrupt-safe clocked reads and consecutive-sample stability filtering) to compute net remaining filament automatically.
+- **Audited MCP & assistant surface:** Exposes read/plan tooling via MCP while keeping physical actuation strictly behind human confirmation.
 
-Interface design. Illustrative readings.
+<img src="assets/forge-architecture.png" alt="GRAIN local-first system architecture connecting clients, approval gates, calibration, slicer, scale, and printers" width="100%">
 
-**Weigh a spool**\
-Set a spool on the scale and choose Read scale and save. Forge subtracts the empty spool and records what’s left.
-
-**Calibration**\
-Print a test, pick the best result, and save it to a preset or the printer.
-
-**Printers**\
-What each printer is printing, what’s loaded, and which calibration it’s using.
-
-**Review before it prints**\
-Nothing starts until you confirm the bed is empty and the plate is seated.
-
-**Ask about a print**\
-Ask why a print is stringing. Printing stays your call.
-
-**Teach Forge**\
-Correct an answer once, and Forge remembers.
-
-## Grove
-
-Cultivation.\
-*In development*
+---
 
 <img src="assets/hearth.svg" alt="Hearth, powered by Numenant" width="100%">
 
-## Hearth
+### Hearth (Local Home Climate & Edge Devices)
 
-The home. Climate, devices, and sensors.\
-*In development*
+LAN-only home climate and edge-device control running on Node 22 + SQLite, paired with an ESP32-S3 MicroPython rotary encoder controller for tactile room control without a phone or cloud round-trip.
 
-**Every room in one place**\
-Power, temperature, mode, fan speed, and airflow for each room’s air conditioner.
+<img src="assets/hearth-climate-ui.png" alt="Hearth local climate interface showing Living room target temperature and live local status" width="100%">
 
-**Schedules**\
-Create a recurring morning, bedtime, or away schedule for any combination of rooms.
+- **Verified actuation:** Reads device state before every write and verifies readback afterward. Unconfirmed writes are flagged explicitly rather than silently retried.
+- **Hysteresis-guarded threshold rules:** Sensor-driven rules enforce deadbands and reject stale or offline readings so dropped telemetry never triggers actuator chatter.
+- **Local protocols & schedules:** Supports local HVAC control, Matter/Thread accessories without displacing existing controllers, per-room comfort schedules with manual holds, and 24-hour local telemetry history.
 
-**Scenes**\
-Set your rooms just right, then save a scene.
+---
 
-**Smart rules**\
-When a sensor reading rises above or falls below a line you set, a device responds.
+### Grove (Cultivation)
 
-**Intelligence**\
-Hearth suggests changes from your readings, your usual day, and the weather outside, with the reasons behind each one.
+In design. Extends the same local sensor, telemetry, and verified-actuation core to modular indoor cultivation hardware.
 
-**Household**\
-Invite people, choose their access, and keep everyone’s space their own.
+---
 
-**Checked**\
-Hearth reads a device before every change and checks it after.
+## Architecture Docs
 
-Built on Numenant.
-
-## Read more
-
-- [Forge](docs/forge.md)
-- [Hearth](docs/hearth.md)
+- [Forge — Fabrication & Printer Control](docs/forge.md)
+- [Hearth — Local Climate & Edge Devices](docs/hearth.md)
