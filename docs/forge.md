@@ -2,77 +2,36 @@
 
 # Forge
 
-**Fabrication. Printing, finishing, and production.**
+Local-first fabrication control, printer telemetry, calibration management, and spool tracking built on the Numenant architecture and backed by a local Rust service (`GRAIN`, SQLite WAL, 700+ automated tests).
 
-Printers, calibration, filament, and prints, in one place.
+<img src="../assets/forge-printers-live.png" alt="Live Forge/GRAIN printer fleet dashboard showing Bambu P1S and A1 Mini telemetry, library, queue, and Print Eye" width="100%">
 
-*In development*
+## Fleet Telemetry & Edge Bridge
 
-Forge is in development. This screen shows the design.
+- **LAN protocol layer:** Connects directly to local Bambu printers via MQTT/TLS and FTPS for telemetry, job upload, and chamber monitoring without cloud dependencies.
+- **Explicit unknown states:** Disconnected or silent printers report telemetry as `unknown` rather than coercing missing values to `0`, preventing false-safe thermal or readiness reads.
 
-## Printers
+## Calibration Pipeline
 
-What each printer is printing, what’s loaded, and which calibration it’s using.
+- **End-to-end test workflows:** Plans and slices calibration matrices across temperature, flow dynamics / pressure advance (`K`), flow rate, and maximum volumetric speed.
+- **Diff-reviewed writes:** Operator selection from physical test prints generates an explicit diff before writing parameters to filament presets or printer memory.
 
-**Offline**\
-When a printer goes quiet, its readings show as unknown, never as zero.
+## Spool & Material Tracking
 
-## Calibration
+- **ESP32 + HX711 Wi-Fi scale:** Hardware load-cell scale with interrupt-protected HX711 reads and consecutive-sample stability filtering posts gross weight over LAN; Forge subtracts calibrated tare (empty spool) weight to update net remaining mass.
+- **Slot & consumption ledger:** Tracks spool material, color, tare weight, AMS/printer slot assignment, and per-job consumption history.
 
-**Test by test**\
-Temperature, flow dynamics, pressure advance, flow rate, and maximum volumetric speed. Forge plans each test and slices it for you.
+## Gated Dispatch & QA
 
-**You pick the result**\
-Inspect the printed test, then choose the best block, pattern, or patch.
+- **Pre-flight interlocks:** Reads nozzle diameter, material, and plate metadata from the sliced `.3mf` package and blocks print start until plate-clear and bed seating are explicitly confirmed.
+- **Strict state machine:** Separates `planned`, `sliced`, `reviewed`, `sent`, `printing`, `unconfirmed`, and `accepted`. If a printer fails to acknowledge a start command, the job transitions to `unconfirmed` with a duplicate-dispatch guard rather than retrying blindly.
+- **Part acceptance:** Completed prints remain unaccepted until inspected and logged with pass/fail outcome and notes.
 
-**Saved where it counts**\
-Write the result to a filament preset or save it to the printer. Forge shows you the change before it writes anything.
+## System Architecture
 
-## Filament
+<img src="../assets/forge-architecture.png" alt="GRAIN local-first system architecture" width="100%">
 
-<img src="../assets/forge-weigh-spool.png" alt="Forge design: weighing a spool" width="100%">
+## MCP & Advisory Surface
 
-Interface design. Illustrative readings.
-
-**Weigh a spool**\
-Set it on the scale and choose Read scale and save. Forge subtracts the empty spool and records the filament that’s left.
-
-**Add a spool once**\
-Name, material, color, nominal weight, and the weight of the empty spool.
-
-**Record usage**\
-Log how much filament a spool used, and why.
-
-**Know where it is**\
-Assign a spool to a printer slot and see its full history.
-
-## Print
-
-**Review before it prints**\
-Forge reads the nozzle, material, and plate from the file. Nothing starts until you confirm the bed is empty and the plate is seated.
-
-**Sent isn’t printing**\
-Planned, sliced, reviewed, sent, printing, and accepted each mean something different. Forge keeps them apart.
-
-**When it isn’t sure**\
-If a printer never confirms a start, Forge marks the outcome unknown and warns you not to send it again.
-
-**Review the part**\
-Mark a finished part acceptable or not, with notes. A finished print isn’t an accepted part until you say so.
-
-## Assistant
-
-**Ask about a print**\
-Ask why a print is stringing. Pick the print, or ask about all of them.
-
-**Advice only**\
-The assistant suggests. Starting a print stays with you.
-
-**Ask out loud**\
-Speak a question instead of typing it, and hear the reply read aloud.
-
-**Teach Forge**\
-Correct an answer once. Forge remembers it for one print or for every print.
-
-**Training**\
-Your corrections train a new version of the assistant. You can switch to it only after it proves better on answers you review.
+- **Read/plan separation:** Local assistants and MCP clients can inspect telemetry, calibration history, and print logs to diagnose defects (e.g., stringing, under-extrusion, adhesion failures), while physical actuation remains gated on human confirmation.
+- **Evaluated feedback loop:** Operator corrections are recorded per-print or globally and only promoted into model updates after clearing held-out review checks.
