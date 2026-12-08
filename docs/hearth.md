@@ -2,96 +2,29 @@
 
 # Hearth
 
-**The home. Climate, devices, and sensors.**
+Local-first home climate and edge-device controller running on Node 22 + SQLite on a LAN host, paired with a physical ESP32-S3 MicroPython rotary encoder interface.
 
-*In development*
+<img src="../assets/hearth-climate-ui.png" alt="Hearth local climate interface showing Living room target temperature and live local status" width="100%">
 
-## Climate
+## Climate & Tactile Control
 
-**Every room in one place**\
-Power, temperature, mode, fan speed, and airflow for each room’s air conditioner.
+- **Hardware + LAN web parity:** Rooms can be adjusted directly from the ESP32-S3 rotary dial/display or from the local web interface with identical state semantics (power, setpoint, mode, fan speed, louver/airflow).
+- **Capability-aware commands:** Queries each unit's supported modes (sleep, quiet, turbo) and surfaces unsupported settings explicitly instead of failing silently.
+- **Telemetry history:** Retains 24-hour local temperature and sensor history in SQLite, tagging and excluding offline gaps from aggregates and rules.
 
-**Comfort settings**\
-Sleep, quiet, turbo, and more. If a unit can’t apply one, Hearth tells you.
+## Schedules, Holds & Rules
 
-**Constant**\
-Keep a room’s temperature setting in place while its air conditioner is on.
+- **Deterministic schedules with manual overrides:** Recurring per-room schedules respect manual adjustments via configurable temporary holds (default 1 hour, extendable up to 24 hours, or cleared early).
+- **Hysteresis-guarded threshold rules:** Rules triggered by temperature or humidity thresholds enforce reset deadbands so sensor noise cannot cause rapid cycling.
+- **Freshness invariant:** Stale or offline sensor readings are rejected and never trigger automated rules.
+- **Matter/Thread coexistence:** Pairs Matter accessories locally without replacing existing ecosystem controllers.
 
-**Temperature history**\
-Each room’s temperature over the last 24 hours.
+## Read-Before-Write Verification
 
-## Routines
+- **Verified actuation:** Every state change reads current device state first, issues the command, and confirms readback afterward.
+- **Zero blind retries:** Unconfirmed commands transition to an explicit `unconfirmed` state and are logged rather than re-transmitted automatically.
+- **Unified audit log:** Records every manual command, rule trigger, readback mismatch, and connectivity event locally on the host.
 
-**Schedules**\
-Create a recurring morning, bedtime, or away schedule for any combination of rooms.
+## Local Hosting & Access Control
 
-**Holds**\
-Change a room in Hearth and its schedule waits an hour. Hold it longer, up to a day, or resume early.
-
-**Off timers**\
-Drift off. Hearth turns the AC off later.
-
-**Scenes**\
-Set your rooms just right, then save a scene.
-
-**Device routines**\
-Set it once. Feel it every day. Schedule a supported device setting.
-
-## Devices
-
-**Lights, air, and sensors**\
-Hearth shows the controls each device offers: brightness, color, color temperature, humidity targets, and scenes.
-
-**Sensor history**\
-Readings build a 24-hour history. Offline readings are labeled and left out.
-
-**Matter**\
-Add a Matter accessory and keep the controller it already has.
-
-## Smart rules
-
-**A home that pays attention**\
-When a reading rises above or falls below a line you set, a device responds.
-
-**Steady**\
-A rule waits before responding again and resets only after the reading crosses back.
-
-**Fresh readings only**\
-A stale or offline reading never sets off a rule.
-
-## Intelligence
-
-**Suggestions first**\
-Hearth looks at your rooms and suggests changes, each with the readings behind it. Approve one, or set it aside.
-
-**Your kind of comfortable**\
-Set a comfort range for each room, and tell Hearth when you usually wake, leave, get back, and sleep.
-
-**The bigger picture**\
-The weather just outside and your energy bills inform suggestions.
-
-## Household
-
-**Under one roof**\
-Invite people, choose their access, and keep everyone’s space their own.
-
-**The right amount of access**\
-Give each person control of a room or a device, view only, or no access at all.
-
-**A guided tour**\
-Take a quick look at your rooms, devices, and routines.
-
-## Every change, checked
-
-**Checked**\
-Hearth reads a device before every change and checks it after.
-
-**Unconfirmed**\
-If a change can’t be confirmed, Hearth says so. It never sends the change again on its own.
-
-**Activity**\
-Every change and connection event, in one log.
-
-## Runs at home
-
-Hearth runs on a Mac at home. Your history, routines, and accounts live there.
+- Runs entirely on a local Mac on the home network with per-user room and device access scopes (`control`, `view`, `none`).
